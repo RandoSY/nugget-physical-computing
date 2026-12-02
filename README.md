@@ -6,6 +6,10 @@
 
 <img src="assets/progression.svg" width="960" alt="Each beginner-friendly command expands to familiar C register operations" />
 
+## Explore Project Atlas
+
+[Physical computing and embedded education exhibits](https://randosy.github.io/project-atlas/atlas/exhibits/) — related public exhibits, educational resources and research context. Visit the [Project Atlas homepage](https://randosy.github.io/project-atlas/atlas/) to explore the full open archive.
+
 ## The educational strategy: let the source code gestate
 
 1. **Observe** a real thing (LED, button, PWM waveform, serial reading, sensor value).
