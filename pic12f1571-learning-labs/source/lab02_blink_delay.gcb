@@ -1,0 +1,14 @@
+' Lab 2: Deterministic Cycle-Counting Delays
+' Release: v1.2.0 (2026-12-11)
+' Target: PIC12F1571 @ 32 MHz (Tcy = 125 ns; ~800,000 Tcy = 100 ms)
+' Note: decfsz does not set STATUS<Z>; skips next instruction when result == 0.
+
+#chip 12F1571, 32
+#config LVP = ON
+
+Dir PORTA.0 Out
+
+Do
+    PORTA.0 = !PORTA.0
+    Wait 100 ms
+Loop

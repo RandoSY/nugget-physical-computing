@@ -1,0 +1,26 @@
+' Lab 8: 5-Bit DAC & Analog Comparator Thresholding
+' Release: v1.4.1 (2026-12-11)
+' Target: PIC12F1571 @ 32 MHz
+' Focus: Zero-CPU analog thresholding; 5-bit DAC = VDD * (DACR / 32) -> 16/32 = 50.0% VDD
+' Note: Sets ANSA1 = 1 (analog mode on RA1/C1IN0-), overriding Lab 3's digital config.
+' Note: RA1 shares ICSPCLK; disconnect analog source while flashing via SNAP.
+
+#chip 12F1571, 32
+#config LVP = ON
+
+Dir PORTA.1 In          ' C1IN0- analog input (Pin 6 / RA1)
+Dir PORTA.2 Out         ' C1OUT hardware output (Pin 5 / RA2)
+ANSA1 = 1               ' Enable analog input mode on RA1
+
+' Set 5-bit DAC to mid-scale (16 / 32 = exactly 50.0% VDD)
+' PIC12F1571 SFRs: DACCON0 (0x118), DACCON1 (0x119)
+DACCON0 = 0b10000000    ' DACEN=1, DACPSS=00 (Vref+=VDD)
+DACCON1 = 16            ' DACR<4:0> = 16 -> 50.0% VDD
+
+' Configure Comparator 1: C1IN+ = DAC (C1PCH=01), C1IN- = C1IN0- / RA1 (C1NCH=000), Output on RA2
+CM1CON1 = 0b00010000
+CM1CON0 = 0b10100000    ' C1ON=1, C1OE=1 (routes C1OUT to RA2)
+
+Do
+    ' Hardware comparator operates continuously with zero CPU cycles
+Loop

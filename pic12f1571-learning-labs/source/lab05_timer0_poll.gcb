@@ -1,0 +1,17 @@
+' Lab 5: Hardware Timer0 Free-Running Overflow
+' Release: v1.2.0 (2026-12-11)
+' Target: PIC12F1571 @ 32 MHz (Fosc/4 = 8 MHz; 1:256 prescaler = 32 us/tick -> 8.192 ms overflow)
+
+#chip 12F1571, 32
+#config LVP = ON
+
+Dir PORTA.0 Out
+InitTimer0 Osc, PS0_256
+StartTimer 0
+
+Do
+    If TMR0IF = 1 Then
+        TMR0IF = 0
+        PORTA.0 = !PORTA.0
+    End If
+Loop

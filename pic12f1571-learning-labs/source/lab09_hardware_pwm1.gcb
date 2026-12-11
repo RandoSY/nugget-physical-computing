@@ -1,0 +1,28 @@
+' Lab 9: Independent 16-Bit Hardware PWM
+' Release: v1.4.1 (2026-12-11)
+' Target: PIC12F1571 @ 32 MHz (Bank 27: PWM1CON=0xD9B, PWM1LDCON=0xD9F; APFCON=0x11D)
+' Focus: 10.0 kHz (3200 ticks = 100.0 us), 50.0% duty (1600 ticks = 50.0 us) on RA5 (Pin 2)
+' Note: Setting P1SEL = 1 routes PWM1 from RA1 (ICSPCLK) to RA5 so SNAP remains contention-free.
+
+#chip 12F1571, 32
+#config LVP = ON
+
+P1SEL = 1               ' APFCON<0>=1: route PWM1 output to RA5 (Pin 2)
+Dir PORTA.5 Out         ' PWM1 output pin
+
+' Configure Bank 27 16-bit PWM1 @ 10.0 kHz (PR = 3199 -> 3200 ticks @ 32 MHz)
+PWM1CLKCON = 0x00       ' Fosc (32 MHz), 1:1 prescaler
+PWM1PHH    = 0x00
+PWM1PHL    = 0x00       ' Phase = 0 (must initialize; undefined at POR)
+PWM1PRH    = 0x0C
+PWM1PRL    = 0x7F       ' 0x0C7F = 3199 -> Period = (3199 + 1) / 32 MHz = 100.0 us
+PWM1DCH    = 0x06
+PWM1DCL    = 0x40       ' 0x0640 = 1600 -> Duty = 1600 / 3200 = 50.0%
+PWM1TMRH   = 0x00
+PWM1TMRL   = 0x00
+PWM1LDCON  = 0x80       ' Latch buffered PR/DC/PH registers
+PWM1CON    = 0xC0       ' PWM1EN=1, PWM1OE=1, active-high Standard PWM mode
+
+Do
+    ' CPU completely idle while silicon gates generate 10.0 kHz PWM1 on RA5
+Loop

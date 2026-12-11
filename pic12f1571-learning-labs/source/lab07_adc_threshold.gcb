@@ -1,0 +1,20 @@
+' Lab 7: 10-Bit Analog-to-Digital Conversion (ADC)
+' Release: v1.2.0 (2026-12-11)
+' Target: PIC12F1571 @ 32 MHz
+' Focus: ANSA4=1, TRISA4=1, ADCON1 (right-justified, Fosc/32), and ADCON0 (AN3)
+
+#chip 12F1571, 32
+#config LVP = ON
+
+Dir PORTA.4 In          ' AN3 analog input
+Dir PORTA.0 Out         ' Threshold LED output
+Dim adcVal As Word
+
+Do
+    adcVal = ReadAD10(AN3)
+    If adcVal > 512 Then
+        Set PORTA.0 On
+    Else
+        Set PORTA.0 Off
+    End If
+Loop

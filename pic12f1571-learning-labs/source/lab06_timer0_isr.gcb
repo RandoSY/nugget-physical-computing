@@ -1,0 +1,21 @@
+' Lab 6: Hardware Interrupts & Shadow Context Saving
+' Release: v1.2.0 (2026-12-11)
+' Target: PIC12F1571 @ 32 MHz
+' Focus: Vector 0x0004, INTCON (GIE/TMR0IE), automatic shadow registers, and RETFIE
+
+#chip 12F1571, 32
+#config LVP = ON
+
+Dir PORTA.0 Out
+Dir PORTA.2 Out
+InitTimer0 Osc, PS0_256
+StartTimer 0
+On Interrupt Timer0Overflow Call ISR_Tick
+
+Do
+    PORTA.2 = !PORTA.2  ' Fast background loop
+Loop
+
+Sub ISR_Tick
+    PORTA.0 = !PORTA.0
+End Sub

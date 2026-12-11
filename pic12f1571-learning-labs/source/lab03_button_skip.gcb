@@ -1,0 +1,19 @@
+' Lab 3: Conditional Skip Logic (Digital Input)
+' Release: v1.2.0 (2026-12-11)
+' Target: PIC12F1571 @ 32 MHz
+' Note: ANSELA defaults to 1 (analog) at reset; GCB INITSYS clears ANSA1 for digital reads.
+' Note: RA0 (ICSPDAT) and RA1 (ICSPCLK) share SNAP lines; isolate loads while flashing.
+
+#chip 12F1571, 32
+#config LVP = ON
+
+Dir PORTA.0 Out   ' Output: LED indicator
+Dir PORTA.1 In    ' Input: Pushbutton switch
+
+Do
+    If PORTA.1 = On Then
+        Set PORTA.0 On
+    Else
+        Set PORTA.0 Off
+    End If
+Loop

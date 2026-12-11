@@ -1,0 +1,142 @@
+' Lab 11 (Capstone): Phototropic 2WD Light-Seeking Robot (DRV8833 + Optional HC-SR04)
+' Release: v1.4.1 (2026-12-11)
+' Compiler: GCBASIC -> MPLAB X v6.25 + Microchip SNAP (#config LVP = ON)
+' Target: PIC12F1571 @ 32 MHz (Tcy = 125 ns)
+' Hardware:
+'   RA2 (Pin 5 / AN2)               -> Midpoint of Ratiometric LDR_L / LDR_R Bridge + 0.1uF EMI cap
+'   RA4 (Pin 3 / PWM2 via P2SEL=1)  -> DRV8833 AIN1 (AIN2=GND) -> Left Wheel (M1)
+'   RA5 (Pin 2 / PWM1 via P1SEL=1)  -> DRV8833 BIN1 (BIN2=GND) -> Right Wheel (M2)
+'   DRV8833 EEP/nSLEEP -> +5V VDD; VM -> 6V-7.4V Battery + 100uF cap
+'   RA0 / RA1 / RA3    -> Dedicated Microchip SNAP ICSP in Phase 1 (USE_SONAR=0)
+'                         Phase 2 (USE_SONAR=1): RA0=HC-SR04 TRIG (1k), RA1=ECHO (4.7k-10k)
+
+#chip 12F1571, 32
+#config LVP = ON
+
+#define USE_PID    1       ' 0 = Proportional-only baseline, 1 = Full Fixed-Point PID
+#define USE_SONAR  0       ' 0 = Phase 1 (SNAP on RA0/RA1), 1 = Phase 2 (HC-SR04 on RA0/RA1)
+#define BASE_DUTY  800     ' 50% of 1600-tick (20 kHz) period
+#define MAX_DUTY   1600    ' 100% duty (> PR=1599 @ 32 MHz -> 20.0 kHz)
+#define DEADBAND   16      ' +/-16 ADC counts (~1.5% VDD) deadband
+#define I_LIMIT    4096    ' Integral anti-windup clamp
+#define STOP_US    1160    ' 20 cm obstacle threshold (20 * 58 us)
+#define TIMEOUT_US 15000   ' 15 ms (~2.6 m) ultrasonic timeout
+
+APFCON = 0b00000011       ' P1SEL=1 (PWM1 -> RA5 Right), P2SEL=1 (PWM2 -> RA4 Left)
+Dir PORTA.2 In             ' AN2: Ratiometric LDR bridge midpoint
+Dir PORTA.4 Out            ' PWM2: DRV8833 AIN1 (Left Motor)
+Dir PORTA.5 Out            ' PWM1: DRV8833 BIN1 (Right Motor)
+ANSA2 = 1                  ' Analog mode on RA2
+
+#if USE_SONAR = 1
+    #define TRIG_PIN PORTA.0
+    #define ECHO_PIN PORTA.1
+    Dir TRIG_PIN Out
+    Dir ECHO_PIN In
+    Set TRIG_PIN Off
+    T1CON = 0b00110000     ' Fosc/4 (8 MHz), 1:8 prescaler -> 1.0 us/tick, OFF
+#endif
+
+' --- Initialize 16-bit PWM2 (Left, RA4) & PWM1 (Right, RA5) @ 20.0 kHz (PR = 1599 = 0x063F) ---
+PWM1CLKCON = 0x00 : PWM2CLKCON = 0x00
+PWM1PRH = 0x06 : PWM1PRL = 0x3F
+PWM2PRH = 0x06 : PWM2PRL = 0x3F
+PWM1PHH = 0x00 : PWM1PHL = 0x00
+PWM2PHH = 0x00 : PWM2PHL = 0x00
+PWM1DCH = 0x03 : PWM1DCL = 0x20
+PWM2DCH = 0x03 : PWM2DCL = 0x20
+PWM1TMRH = 0x00 : PWM1TMRL = 0x00
+PWM2TMRH = 0x00 : PWM2TMRL = 0x00
+PWM1CON   = 0x40 : PWM2CON   = 0x40
+PWMLD     = 0x03
+PWMEN     = 0x03
+
+' --- Deterministic Control Loop Pacing: Timer0 @ 8.192 ms (122 Hz) ---
+InitTimer0 Osc, PS0_256
+StartTimer 0
+
+Dim adcVal    As Word
+Dim echoUs    As Word
+Dim err       As Integer
+Dim prevErr   As Integer
+Dim iAccum    As Integer
+Dim pTerm     As Integer
+Dim iTerm     As Integer
+Dim dTerm     As Integer
+Dim deltaU    As Integer
+Dim leftDuty  As Integer
+Dim rightDuty As Integer
+Dim pingDiv   As Byte
+
+prevErr = 0 : iAccum = 0 : pingDiv = 0 : echoUs = TIMEOUT_US
+
+Do
+    If TMR0IF = 1 Then
+        TMR0IF = 0
+
+        #if USE_SONAR = 1
+            pingDiv = pingDiv + 1
+            If pingDiv >= 8 Then          ' Ping every 8 * 8.192 ms = 65.5 ms
+                pingDiv = 0
+                echoUs = ReadEchoUs
+            End If
+        #endif
+
+        If echoUs < STOP_US Then
+            leftDuty  = 0                 ' Subsumption obstacle stop
+            rightDuty = 0
+            iAccum    = 0
+        Else
+            adcVal = ReadAD10(AN2)
+            err = adcVal
+            err = err - 512
+            If err > -DEADBAND And err < DEADBAND Then err = 0
+
+            pTerm = err / 2
+            #if USE_PID = 1
+                iAccum = iAccum + err
+                If iAccum > I_LIMIT Then iAccum = I_LIMIT
+                If iAccum < -I_LIMIT Then iAccum = -I_LIMIT
+                iTerm = iAccum / 32
+                dTerm = (err - prevErr) * 2
+                deltaU = pTerm + iTerm + dTerm
+            #else
+                deltaU = pTerm
+            #endif
+            prevErr = err
+
+            leftDuty  = BASE_DUTY - deltaU
+            rightDuty = BASE_DUTY + deltaU
+            If leftDuty < 0 Then leftDuty = 0
+            If leftDuty > MAX_DUTY Then leftDuty = MAX_DUTY
+            If rightDuty < 0 Then rightDuty = 0
+            If rightDuty > MAX_DUTY Then rightDuty = MAX_DUTY
+        End If
+
+        PWM2DCH = leftDuty_H  : PWM2DCL = leftDuty
+        PWM1DCH = rightDuty_H : PWM1DCL = rightDuty
+        PWMLD   = 0x03
+    End If
+Loop
+
+#if USE_SONAR = 1
+Function ReadEchoUs As Word
+    TMR1H = 0 : TMR1L = 0
+    Set TRIG_PIN On : Wait 10 us : Set TRIG_PIN Off
+    TMR1ON = 1
+    Do While ECHO_PIN = 0
+        If TMR1H > 8 Then
+            TMR1ON = 0 : ReadEchoUs = TIMEOUT_US : Exit Function
+        End If
+    Loop
+    TMR1ON = 0 : TMR1H = 0 : TMR1L = 0 : TMR1ON = 1
+    Do While ECHO_PIN = 1
+        If TMR1H > 58 Then
+            TMR1ON = 0 : ReadEchoUs = TIMEOUT_US : Exit Function
+        End If
+    Loop
+    TMR1ON = 0
+    ReadEchoUs = TMR1L : ReadEchoUs_H = TMR1H
+End Function
+#endif
+

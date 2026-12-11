@@ -1,0 +1,11 @@
+' Lab 1: The Atomic Bit Flip
+' Release: v1.2.0 (2026-12-11)
+' Target: PIC12F1571 @ 32 MHz (Tcy = 125 ns)
+' Note: RA0 shares ICSPDAT; disconnect heavy LED loads during SNAP programming.
+
+#chip 12F1571, 32
+#config LVP = ON
+
+Dir PORTA.0 Out
+Set PORTA.0 On
+End

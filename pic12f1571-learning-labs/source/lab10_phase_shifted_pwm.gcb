@@ -1,0 +1,38 @@
+' Lab 10: Phase-Shifted (Interleaved) 16-Bit PWMs
+' Release: v1.4.1 (2026-12-11)
+' Target: PIC12F1571 @ 32 MHz
+'   Bank 27: PWMEN=0xD8E, PWMLD=0xD8F, PWM1CON=0xD9B, PWM2PHH:L=0xDA2:0xDA1, PWM2DCH:L=0xDA4:0xDA3
+'   APFCON (0x11D): P1SEL=1 -> PWM1 on RA5 (Pin 2), P2SEL=1 -> PWM2 on RA4 (Pin 3)
+' Focus: 180-degree interleaved phase offset (800 ticks = 25.0 us) at 20.0 kHz (1600 ticks = 50.0 us),
+'        25.0% duty cycle (400 ticks = 12.5 us) on both channels with atomic PWMEN start.
+
+#chip 12F1571, 32
+#config LVP = ON
+
+APFCON = 0b00000011     ' P1SEL=1 (PWM1 -> RA5), P2SEL=1 (PWM2 -> RA4)
+Dir PORTA.5 Out         ' PWM1 output (Pin 2)
+Dir PORTA.4 Out         ' PWM2 output (Pin 3)
+
+' Shared clock & period: Fosc (32 MHz), 1:1 prescaler, PR = 1599 -> 1600 ticks = 50.0 us (20.0 kHz)
+PWM1CLKCON = 0x00 : PWM2CLKCON = 0x00
+PWM1PRH    = 0x06 : PWM1PRL    = 0x3F
+PWM2PRH    = 0x06 : PWM2PRL    = 0x3F
+
+' PWM1 (0 deg): HIGH at tick 0, LOW at tick 400 (25.0% duty = 12.5 us)
+PWM1PHH    = 0x00 : PWM1PHL    = 0x00   ' 0x0000 = 0
+PWM1DCH    = 0x01 : PWM1DCL    = 0x90   ' 0x0190 = 400
+
+' PWM2 (180 deg): HIGH at tick 800, LOW at tick 1200 (Duty = DC - PH = 400 ticks = 25.0%)
+PWM2PHH    = 0x03 : PWM2PHL    = 0x20   ' 0x0320 = 800 (25.0 us lag)
+PWM2DCH    = 0x04 : PWM2DCL    = 0xB0   ' 0x04B0 = 1200 (800 + 400)
+
+' Zero both counters, enable outputs, latch buffers, and start both PWMs atomically
+PWM1TMRH   = 0x00 : PWM1TMRL   = 0x00
+PWM2TMRH   = 0x00 : PWM2TMRL   = 0x00
+PWM1CON    = 0x40 : PWM2CON    = 0x40   ' OE=1, EN=0 (wait for synchronized start)
+PWMLD      = 0x03                       ' Latch PWM1 & PWM2 buffered registers simultaneously
+PWMEN      = 0x03                       ' Start PWM1 & PWM2 on the exact same clock cycle
+
+Do
+    ' Hardware maintains exact 25.0 us (180-deg) interleaved phase lag with zero jitter
+Loop

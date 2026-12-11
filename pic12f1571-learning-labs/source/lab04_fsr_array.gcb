@@ -1,0 +1,15 @@
+' Lab 4: Indirect Memory Addressing (FSR Pointers)
+' Release: v1.2.0 (2026-12-11)
+' Target: PIC12F1571 @ 32 MHz
+' Focus: FSR0H:FSR0L (FSR0H<7>=0 selects Data RAM), INDF0, and ADDFSR
+
+#chip 12F1571, 32
+#config LVP = ON
+
+Dim Buffer(8) As Byte
+Dim idx As Byte
+
+For idx = 1 To 8
+    Buffer(idx) = idx * 10
+Next
+End
